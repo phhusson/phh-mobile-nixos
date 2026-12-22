@@ -21,13 +21,17 @@
           ./phone.nix
         ];
       };
-      hostPkgs = nixpkgs.legacyPackages.x86_64-linux;
+      forAllSystems = nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed;
     in {
       nixosConfigurations.phone = phone;
-      packages.x86_64-linux.sdImage =
-        hostPkgs.runCommand "sd-image.img" {
-        } ''
-          cat ${phone.config.system.build.sdImage}/sd-image/*.img > "$out"
-        '';
+      packages = forAllSystems (system:
+        let
+          hostPkgs = nixpkgs.legacyPackages.${system};
+        in {
+          sdImage = hostPkgs.runCommand "sd-image.img" {
+		  } ''
+		    cat ${phone.config.system.build.sdImage}/sd-image/*.img > "$out"
+		  '';
+		  });
     };
 }

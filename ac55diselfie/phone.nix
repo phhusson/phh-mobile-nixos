@@ -183,16 +183,22 @@ in
   hardware.graphics = {
     enable = true;
     package = (pkgs.mesa.override {
-      galliumDrivers = [ "freedreno" ];
+      galliumDrivers = [ "freedreno" "zink" ];
       vulkanDrivers = [ "freedreno" ]; # Turnip
       vulkanLayers = [];
     }).overrideAttrs (old: {
       version = "phh-${phh-mesa.shortRev or "dirty"}";
       src = phh-mesa;
       # Drop nixpkgs patches if they conflict with your fork
-      patches = [];
+      #patches = [];
       # Bonus: without llvmpipe/radeonsi, you don't need LLVM (~560 MB saved)
-      mesonFlags = (old.mesonFlags or []) ++ [ "-Dllvm=disabled" ];
+      mesonFlags =
+        (lib.filter (f:
+          !(lib.hasPrefix "-Damdgpu-virtio=" f)
+          && !(lib.hasPrefix "-Dllvm=" f)
+          && !(lib.hasPrefix "-Dtools=" f)
+        ) (old.mesonFlags or []))
+        ++ [ "-Dllvm=enabled" "-Dtools=" ];
     });
   };
 
