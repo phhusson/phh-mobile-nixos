@@ -34,7 +34,7 @@ jobs:
       - name: Build sparse SD image
         working-directory: ac55diselfie
         run: |
-          nix build .#sdImageSparse -L
+          nix build .#sdImage -L
           zstd -T0 -9 result -o ac55diselfie-sd.img.zst
 
       - name: Upload artifact
