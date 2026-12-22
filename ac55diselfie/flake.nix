@@ -9,13 +9,17 @@
       url = "github:phhusson/mesa"; # or "github:phhusson/mesa/<branch>"
       flake = false;
     };
+    gkiw-builds = {
+      url = "github:phhusson/gki_world/builds";
+      flake = false;
+    };
   };
 
-  outputs = { self, nixpkgs, mobile-nixos, phh-mesa }:
+  outputs = { self, nixpkgs, mobile-nixos, phh-mesa, gkiw-builds }:
     let
       phone = nixpkgs.lib.nixosSystem {
         system = "aarch64-linux";
-        specialArgs = { inherit mobile-nixos phh-mesa; };
+        specialArgs = { inherit mobile-nixos phh-mesa gkiw-builds; };
         modules = [
           "${nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"
           ./phone.nix

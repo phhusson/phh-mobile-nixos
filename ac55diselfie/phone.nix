@@ -1,13 +1,17 @@
-{ config, pkgs, lib, mobile-nixos, phh-mesa, ... }:
+{ config, pkgs, lib, mobile-nixos, phh-mesa, gkiw-builds, ... }:
 
 let
   deviceName = "archos-ac55diselfie";
   boardDtbName = "msm8937-ac55diselfie";
 
+  gkiwMeta = builtins.fromJSON (builtins.readFile "${gkiw-builds}/${deviceName}.json");
   gkiw = import ./gkiw-device.nix {
     inherit pkgs deviceName;
-    tarball = ./gkiw-boot-archos-ac55diselfie.tar.gz; # copy or pass --impure with absolute path
-    kver = "7.3.6-dirty";
+    tarball = pkgs.fetchurl {
+    	url = gkiwMeta.url;
+    	hash = gkiwMeta.hash;
+    };
+    kver = gkiwMeta.kver;
     dtbRelPath = "${boardDtbName}.dtb";
   };
 

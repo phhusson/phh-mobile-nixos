@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "gkiw-builds": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797981914,
+        "narHash": "sha256-LvNpVOdwWy6s5lzaSQFOHTmRe4yj9jfPLCzbjxqft+c=",
+        "owner": "phhusson",
+        "repo": "gki_world",
+        "rev": "e60e8ac06563b9ad87d25eb193aa36599794324d",
+        "type": "github"
+      },
+      "original": {
+        "owner": "phhusson",
+        "ref": "builds",
+        "repo": "gki_world",
+        "type": "github"
+      }
+    },
     "mobile-nixos": {
       "flake": false,
       "locked": {
@@ -50,6 +67,7 @@
     },
     "root": {
       "inputs": {
+        "gkiw-builds": "gkiw-builds",
         "mobile-nixos": "mobile-nixos",
         "nixpkgs": "nixpkgs",
         "phh-mesa": "phh-mesa"

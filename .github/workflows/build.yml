@@ -25,23 +25,21 @@ jobs:
           extra_nix_config: |
             experimental-features = nix-command flakes
 
-      # Optional: cache phh-mesa & custom derivations
-      - uses: cachix/cachix-action@v17
-        if: ${{ secrets.CACHIX_AUTH_TOKEN != '' }}
+      - uses: cachix/cachix-action@v18
         with:
-          name: your-cache-name
-          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          name: phh-nixos
+          authToken: '${{ secrets.CACHIX_AUTH_TOKEN }}'
+          pushFilter: '(sd-image|\.img)'
 
       - name: Build sparse SD image
         working-directory: ac55diselfie
         run: |
           nix build .#sdImageSparse -L
-          zstd -T0 -9 result -o ac55diselfie-sd-sparse.img.zst
+          zstd -T0 -9 result -o ac55diselfie-sd.img.zst
 
       - name: Upload artifact
-        working-directory: ac55diselfie
         uses: actions/upload-artifact@v4
         with:
-          name: ac55diselfie-sd-sparse
-          path: ac55diselfie-sd-sparse.img.zst
+          name: ac55diselfie-sd
+          path: ac55diselfie/ac55diselfie-sd.img.zst
 
