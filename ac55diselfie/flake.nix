@@ -1,0 +1,33 @@
+{
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    mobile-nixos = {
+      url = "github:NixOS/mobile-nixos";
+      flake = false;
+    };
+    phh-mesa = {
+      url = "github:phhusson/mesa"; # or "github:phhusson/mesa/<branch>"
+      flake = false;
+    };
+  };
+
+  outputs = { self, nixpkgs, mobile-nixos, phh-mesa }:
+    let
+      phone = nixpkgs.lib.nixosSystem {
+        system = "aarch64-linux";
+        specialArgs = { inherit mobile-nixos phh-mesa; };
+        modules = [
+          "${nixpkgs}/nixos/modules/installer/sd-card/sd-image.nix"
+          ./phone.nix
+        ];
+      };
+      hostPkgs = nixpkgs.legacyPackages.x86_64-linux;
+    in {
+      nixosConfigurations.phone = phone;
+      packages.x86_64-linux.sdImage =
+        hostPkgs.runCommand "sd-image.img" {
+        } ''
+          cat ${phone.config.system.build.sdImage}/sd-image/*.img > "$out"
+        '';
+    };
+}
