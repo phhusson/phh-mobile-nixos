@@ -4,14 +4,8 @@ let
   deviceName = "archos-ac55diselfie";
   boardDtbName = "msm8937-ac55diselfie";
 
-  gkiwMeta = builtins.fromJSON (builtins.readFile "${gkiw-builds}/${deviceName}.json");
   gkiw = import ./gkiw-device.nix {
-    inherit pkgs deviceName;
-    tarball = pkgs.fetchurl {
-    	url = gkiwMeta.url;
-    	hash = gkiwMeta.hash;
-    };
-    kver = gkiwMeta.kver;
+    inherit pkgs gkiw-builds deviceName;
     dtbRelPath = "${boardDtbName}.dtb";
   };
 
@@ -34,6 +28,11 @@ let
   '';
 in
 {
+  imports = [
+    ./modules/adb.nix
+    ./modules/phosh-minimal.nix
+  ];
+
   nixpkgs.overlays = [ (import "${mobile-nixos}/overlay/overlay.nix") ];
   boot.kernelPackages = pkgs.linuxPackagesFor gkiw.kernel;
   system.boot.loader.kernelFile = "Image.gz";
@@ -71,95 +70,20 @@ in
   };
 
   # --- 3. Kernel & Watchdog (for gkiw_sd_arm_wdt) ---
-  # Replace this with your custom mainline kernel package when ready:
-  # boot.kernelPackages = pkgs.linuxPackagesFor (pkgs.callPackage ./kernel.nix {});
   boot.kernelParams = [ "console=tty0" "earlycon" ];
   systemd.settings.Manager.RuntimeWatchdogSec = "30s";
 
-  # --- 4. Minimal Usable Mobile Environment ---
-  services.desktopManager.phosh = {
-    enable = true;
-    user = "user";
-    group = "users";
-  };
-  services.openssh.enable = true;
-  networking.networkmanager.enable = true;
-
+  # --- 4. User Account ---
   users.users.user = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "video" ];
     initialPassword = "changeme";
     openssh.authorizedKeys.keys = [
-       "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOq9Grlvv2azZ3DwReFQRc7xx11Ts3wce8LwZNySnRWPD3dc7Spp8VpseyhOwp/k67oYEUlVDj5lPaDkrBqvtS8= phh@phh-desktop"
+      "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOq9Grlvv2azZ3DwReFQRc7xx11Ts3wce8LwZNySnRWPD3dc7Spp8VpseyhOwp/k67oYEUlVDj5lPaDkrBqvtS8= phh@phh-desktop"
     ];
   };
 
-
-  systemd.services.usb-gadget-adb = {
-    description = "Setup USB FunctionFS Gadget for adbd";
-    unitConfig.DefaultDependencies = false;
-    wantedBy = lib.mkForce [ "sysinit.target" ];
-    before = [ "adbd.service" ];
-    path = [ pkgs.kmod pkgs.util-linux pkgs.coreutils ];
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-    };
-    script = ''
-      modprobe libcomposite || true
-
-      G=/sys/kernel/config/usb_gadget/g1
-      mkdir -p "$G"
-      cd "$G"
-
-      echo 0x18d1 > idVendor   # Google
-      echo 0x4ee7 > idProduct  # ADB
-      echo 0x0100 > bcdDevice
-      echo 0x0200 > bcdUSB
-
-      mkdir -p strings/0x409
-      SERIAL="0123456789"
-      if [ -r /sys/firmware/devicetree/base/serial-number ]; then
-        DT_SN=$(tr -d '\0\n' < /sys/firmware/devicetree/base/serial-number)
-        [ -n "$DT_SN" ] && SERIAL="$DT_SN"
-      fi
-      echo "$SERIAL" > strings/0x409/serialnumber
-      echo "gki_world"  > strings/0x409/manufacturer
-      echo "NixOS Phone" > strings/0x409/product
-
-      mkdir -p configs/c.1/strings/0x409
-      echo "ADB" > configs/c.1/strings/0x409/configuration
-      echo 250   > configs/c.1/MaxPower
-
-      mkdir -p functions/ffs.adb
-      ln -sf functions/ffs.adb configs/c.1/
-
-      mkdir -p /dev/usb-ffs/adb
-      mount -t functionfs adb /dev/usb-ffs/adb
-    '';
-  };
-
-  # 2. Run adbd and bind the UDC once ep0 is ready
-  systemd.services.adbd = {
-    description = "Android Debug Bridge Daemon";
-    after = [ "usb-gadget-adb.service" ];
-    unitConfig.DefaultDependencies = false;
-    wantedBy = lib.mkForce [ "sysinit.target" ];
-    requires = [ "usb-gadget-adb.service" ];
-    path = [ pkgs.coreutils ];
-    serviceConfig = {
-      ExecStart = "${pkgs.adbd}/bin/adbd";
-      ExecStartPost = pkgs.writeShellScript "bind-udc" ''
-        for _ in $(seq 1 20); do
-          [ -e /dev/usb-ffs/adb/ep1 ] && break
-          sleep 0.25
-        done
-        UDC=$(ls /sys/class/udc | head -n1)
-        echo "$UDC" > /sys/kernel/config/usb_gadget/g1/UDC
-      '';
-      Restart = "always";
-    };
-  };
+  services.adbGadget.enable = true;
 
   systemd.services.gkiw-firmware = {
     description = "Extract device firmware via gkiw-install";
@@ -170,11 +94,10 @@ in
       Type = "oneshot";
       RemainAfterExit = true;
     };
-    # Add any runtime tools gkiw-install shells out to (mount, losetup, etc.)
-    path = with pkgs; [ coreutils util-linux findutils ];
+    # Add any runtime tools gkiw-install shells out to (mount, awk, etc.)
+    path = with pkgs; [ coreutils util-linux findutils gawk ];
     script = ''
       mkdir -p /lib/firmware
-      # Adjust flags to match gkiw-install's CLI (e.g. firmware-only mode + yaml path)
       ${gkiw.gkiwInstall}/bin/gkiw-install firmware --manifest ${gkiw.gkiwInstall}/share/gkiw/firmware.yaml
       touch /lib/firmware/.gkiw-done
     '';
@@ -189,12 +112,12 @@ in
       RemainAfterExit = true;
     };
     script = ''
-	    for rp in /sys/class/remoteproc/remoteproc*; do
-		[ "$(cat "$rp/state")" != "running" ] && echo start > "$rp/state"
-	    done
-	    echo 1d00000.video-codec > /sys/bus/platform/drivers/qcom-venus/bind
-	    echo rpmsg_chrdev > /sys/bus/rpmsg/devices/remoteproc2:smd-edge.APPS_FM.-1.-1/driver_override
-	    echo remoteproc2:smd-edge.APPS_FM.-1.-1 > /sys/bus/rpmsg/drivers/rpmsg_chrdev/bind
+      for rp in /sys/class/remoteproc/remoteproc*; do
+        [ "$(cat "$rp/state")" != "running" ] && echo start > "$rp/state"
+      done
+      echo 1d00000.video-codec > /sys/bus/platform/drivers/qcom-venus/bind
+      echo rpmsg_chrdev > /sys/bus/rpmsg/devices/remoteproc2:smd-edge.APPS_FM.-1.-1/driver_override
+      echo remoteproc2:smd-edge.APPS_FM.-1.-1 > /sys/bus/rpmsg/drivers/rpmsg_chrdev/bind
     '';
   };
 
@@ -222,32 +145,6 @@ in
   hardware.enableRedistributableFirmware = lib.mkForce false;
   hardware.firmware = lib.mkForce [];
 
-  services.orca.enable = false;
-
-  # ~220 MB: stops copying the entire nixpkgs source tree into the image
-  nix.registry = lib.mkForce {};
-  nix.nixPath = lib.mkForce [];
-  nix.channel.enable = false;
-
-  # ~150+ MB: drops gnome-user-docs, manpages, and one of the webkitgtk copies
-  documentation.enable = false;
-  documentation.nixos.enable = false;
-  environment.gnome.excludePackages = with pkgs; [
-    gnome-user-docs
-    yelp
-    epiphany
-    geary
-    gnome-tour
-  ];
-
-  environment.systemPackages = with pkgs; [
-    evtest
-    fastfetch
-  ];
-
-  # ~120 MB: drops samba if you don't need SMB mounts in the file manager
-  services.gvfs.package = pkgs.gvfs.override { samba = null; };
-
   hardware.graphics = {
     enable = true;
     package = (pkgs.mesa.override {
@@ -257,9 +154,8 @@ in
     }).overrideAttrs (old: {
       version = "phh-${phh-mesa.shortRev or "dirty"}";
       src = phh-mesa;
-      # Drop nixpkgs patches if they conflict with your fork
-      #patches = [];
-      # Bonus: without llvmpipe/radeonsi, you don't need LLVM (~560 MB saved)
+      # Keep LLVM enabled while nixpkgs sets -Dgallium-rusticl=true;
+      # disabling LLVM also requires -Dgallium-rusticl=false.
       mesonFlags =
         (lib.filter (f:
           !(lib.hasPrefix "-Damdgpu-virtio=" f)

@@ -32,10 +32,9 @@
         let
           hostPkgs = nixpkgs.legacyPackages.${system};
         in {
-          sdImage = hostPkgs.runCommand "sd-image.img" {
-		  } ''
-		    cat ${phone.config.system.build.sdImage}/sd-image/*.img > "$out"
-		  '';
-		  });
+          sdImage = hostPkgs.runCommand "sd-image.img" {} ''
+            ln -s ${phone.config.system.build.sdImage}/${phone.config.image.filePath} "$out"
+          '';
+        });
     };
 }
