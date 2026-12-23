@@ -118,8 +118,8 @@ in
 
       mkdir -p strings/0x409
       SERIAL="0123456789"
-      if [ -r /sys/firmware/devicetree/base/chosen/serial-number ]; then
-        DT_SN=$(tr -d '\0\n' < /sys/firmware/devicetree/base/chosen/serial-number)
+      if [ -r /sys/firmware/devicetree/base/serial-number ]; then
+        DT_SN=$(tr -d '\0\n' < /sys/firmware/devicetree/base/serial-number)
         [ -n "$DT_SN" ] && SERIAL="$DT_SN"
       fi
       echo "$SERIAL" > strings/0x409/serialnumber
