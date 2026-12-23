@@ -11,6 +11,22 @@ let
 
   toplevel = config.system.build.toplevel;
 
+  rootPartUuid = "${lib.toLower (lib.removePrefix "0x" config.sdImage.firmwarePartitionID)}-02";
+
+  nixStoreSquashfs = pkgs.stdenvNoCC.mkDerivation {
+    name = "nix-store-squashfs.img";
+    __structuredAttrs = true;
+    unsafeDiscardReferences.out = true;
+    nativeBuildInputs = [ pkgs.squashfs-tools ];
+    # 128 KiB blocks keep cold random-read latency low with CONFIG_SQUASHFS_DECOMP_SINGLE=y.
+    buildCommand = ''
+      closureInfo=${pkgs.closureInfo { rootPaths = config.sdImage.storePaths; }}
+      SOURCE_DATE_EPOCH=0 mksquashfs $(cat "$closureInfo/store-paths") "$out" \
+        -no-hardlinks -keep-as-directory -all-root -b 131072 -comp gzip \
+        -processors "$NIX_BUILD_CORES" -root-mode 0755
+    '';
+  };
+
   populateSdboot = pkgs.writeShellScript "populate-gkiw-sdboot" ''
     set -euo pipefail
     src="$1"
@@ -47,6 +63,7 @@ in
   sdImage = {
     compressImage = false; # Outputs a raw .img ready for dd
     firmwareSize = 256;    # Default 30 MiB is too small for Image + initramfs
+    rootFilesystemImage = nixStoreSquashfs;
     populateFirmwareCommands = ''
       ${populateSdboot} ${toplevel} firmware
     '';
@@ -77,7 +94,7 @@ in
   users.users.user = {
     isNormalUser = true;
     extraGroups = [ "wheel" "networkmanager" "video" ];
-    initialPassword = "changeme";
+    initialPassword = "1111";
     openssh.authorizedKeys.keys = [
       "ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBOq9Grlvv2azZ3DwReFQRc7xx11Ts3wce8LwZNySnRWPD3dc7Spp8VpseyhOwp/k67oYEUlVDj5lPaDkrBqvtS8= phh@phh-desktop"
     ];
@@ -175,17 +192,10 @@ in
       options = [ "defaults" "size=50%" "mode=755" ];
     };
 
-    "/mnt/ro-root" = {
-      device = "/dev/disk/by-label/NIXOS_SD";
-      fsType = "ext4";
-      options = [ "ro" ];
-      neededForBoot = true;
-    };
-
     "/nix/store" = {
-      device = "/mnt/ro-root/nix/store";
-      fsType = "none";
-      options = [ "bind" "ro" ];
+      device = "/dev/disk/by-partuuid/${rootPartUuid}";
+      fsType = "squashfs";
+      options = [ "ro" ];
       neededForBoot = true;
     };
   };
