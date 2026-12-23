@@ -175,7 +175,7 @@ in
     script = ''
       mkdir -p /lib/firmware
       # Adjust flags to match gkiw-install's CLI (e.g. firmware-only mode + yaml path)
-      ${gkiw.gkiwInstall}/bin/gkiw-install --manifest ${gkiw.gkiwInstall}/share/gkiw/firmware.yaml
+      ${gkiw.gkiwInstall}/bin/gkiw-install firmware --manifest ${gkiw.gkiwInstall}/share/gkiw/firmware.yaml
       touch /lib/firmware/.gkiw-done
     '';
   };
