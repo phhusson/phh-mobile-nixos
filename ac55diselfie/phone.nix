@@ -97,7 +97,8 @@ in
 
   systemd.services.usb-gadget-adb = {
     description = "Setup USB FunctionFS Gadget for adbd";
-    wantedBy = [ "multi-user.target" ];
+    unitConfig.DefaultDependencies = false;
+    wantedBy = lib.mkForce [ "sysinit.target" ];
     before = [ "adbd.service" ];
     path = [ pkgs.kmod pkgs.util-linux pkgs.coreutils ];
     serviceConfig = {
@@ -141,8 +142,9 @@ in
   # 2. Run adbd and bind the UDC once ep0 is ready
   systemd.services.adbd = {
     description = "Android Debug Bridge Daemon";
-    wantedBy = [ "multi-user.target" ];
     after = [ "usb-gadget-adb.service" ];
+    unitConfig.DefaultDependencies = false;
+    wantedBy = lib.mkForce [ "sysinit.target" ];
     requires = [ "usb-gadget-adb.service" ];
     path = [ pkgs.coreutils ];
     serviceConfig = {
@@ -157,6 +159,43 @@ in
       '';
       Restart = "always";
     };
+  };
+
+  systemd.services.gkiw-firmware = {
+    description = "Extract device firmware via gkiw-install";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "local-fs.target" "systemd-udev-settle.service" ];
+    unitConfig.ConditionPathExists = "!/lib/firmware/.gkiw-done";
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    # Add any runtime tools gkiw-install shells out to (mount, losetup, etc.)
+    path = with pkgs; [ coreutils util-linux findutils ];
+    script = ''
+      mkdir -p /lib/firmware
+      # Adjust flags to match gkiw-install's CLI (e.g. firmware-only mode + yaml path)
+      ${gkiw.gkiwInstall}/bin/gkiw-install --manifest ${gkiw.gkiwInstall}/share/gkiw/firmware.yaml
+      touch /lib/firmware/.gkiw-done
+    '';
+  };
+
+  systemd.services.gkiw-post-boot = {
+    description = "Load gkiw firmwares";
+    wantedBy = [ "multi-user.target" ];
+    after = [ "local-fs.target" "gkiw-firmware.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+    };
+    script = ''
+	    for rp in /sys/class/remoteproc/remoteproc*; do
+		[ "$(cat "$rp/state")" != "running" ] && echo start > "$rp/state"
+	    done
+	    echo 1d00000.video-codec > /sys/bus/platform/drivers/qcom-venus/bind
+	    echo rpmsg_chrdev > /sys/bus/rpmsg/devices/remoteproc2:smd-edge.APPS_FM.-1.-1/driver_override
+	    echo remoteproc2:smd-edge.APPS_FM.-1.-1 > /sys/bus/rpmsg/drivers/rpmsg_chrdev/bind
+    '';
   };
 
   # ~880 MB: gki_world handles device firmware

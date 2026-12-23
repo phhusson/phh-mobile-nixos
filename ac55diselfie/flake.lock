@@ -3,11 +3,11 @@
     "gkiw-builds": {
       "flake": false,
       "locked": {
-        "lastModified": 1797981914,
-        "narHash": "sha256-LvNpVOdwWy6s5lzaSQFOHTmRe4yj9jfPLCzbjxqft+c=",
+        "lastModified": 1797987918,
+        "narHash": "sha256-7HG3FMYIFz2l7ytyXmehRq4vLed6KOUgcLad9l+9hlY=",
         "owner": "phhusson",
         "repo": "gki_world",
-        "rev": "e60e8ac06563b9ad87d25eb193aa36599794324d",
+        "rev": "b71d5553c1eae00071692c9290bb1d17de762177",
         "type": "github"
       },
       "original": {
@@ -52,11 +52,11 @@
     "phh-mesa": {
       "flake": false,
       "locked": {
-        "lastModified": 1797926915,
-        "narHash": "sha256-aVtWC2J4o3wcSsrfuAB5AOTOVp3OBvKJum2cBYwxp8I=",
+        "lastModified": 1797973456,
+        "narHash": "sha256-riK69tl2j3Y3tfexJPRWSfo5TPzeveiY2FK8gjb0oho=",
         "owner": "phhusson",
         "repo": "mesa",
-        "rev": "0ec512d29eb0f38ad1e25f4ed9c4bc73cdc4fd25",
+        "rev": "7dc8a10ac94ad600537479053f8bdaa240c8e1e3",
         "type": "github"
       },
       "original": {

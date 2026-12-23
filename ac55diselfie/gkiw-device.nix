@@ -49,7 +49,19 @@ let
       override = _: finalAttrs.finalPackage;
     };
   });
+  gkiwInstall = pkgs.stdenvNoCC.mkDerivation {
+      name = "gkiw-install-${deviceName}";
+      sourceRoot = ".";
+      src = tarball;
+      dontBuild = true;
+      installPhase = ''
+        mkdir -p $out/bin $out/share/gkiw
+        cp gki_world/archos-ac55diselfie/usr/bin/gkiw-install $out/bin/gkiw-install
+        chmod +x $out/bin/gkiw-install
+        cp gki_world/archos-ac55diselfie/firmware.yaml $out/share/gkiw/firmware.yaml
+      '';
+    };
 in
 {
-  inherit kernel;
+  inherit kernel gkiwInstall;
 }
