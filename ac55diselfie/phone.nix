@@ -88,7 +88,92 @@ in
 
   # --- 3. Kernel & Watchdog (for gkiw_sd_arm_wdt) ---
   boot.kernelParams = [ "console=tty0" "earlycon" ];
+  # systemd PID 1 only pets one watchdog device (/dev/watchdog0 by default).
   systemd.settings.Manager.RuntimeWatchdogSec = "30s";
+
+  # Pet /dev/watchdog1 as well (if present) using a tiny libc-only helper.
+  services.udev.extraRules = ''
+    SUBSYSTEM=="watchdog", KERNEL=="watchdog1", TAG+="systemd", ENV{SYSTEMD_WANTS}+="watchdog1.service"
+  '';
+  systemd.services.watchdog1 =
+    let
+      watchdogPet = pkgs.writeCBin "watchdog-pet" ''
+        #include <errno.h>
+        #include <fcntl.h>
+        #include <linux/watchdog.h>
+        #include <signal.h>
+        #include <stdio.h>
+        #include <stdlib.h>
+        #include <sys/ioctl.h>
+        #include <unistd.h>
+
+        static volatile sig_atomic_t stop = 0;
+
+        static void handle_signal(int sig) {
+          (void)sig;
+          stop = 1;
+        }
+
+        int main(int argc, char **argv) {
+          const char *dev = argc > 1 ? argv[1] : "/dev/watchdog1";
+          int timeout = argc > 2 ? atoi(argv[2]) : 30;
+          int interval = argc > 3 ? atoi(argv[3]) : 5;
+
+          if (timeout <= 0 || interval <= 0) {
+            fprintf(stderr, "usage: %s [device] [timeout_sec] [interval_sec]\n", argv[0]);
+            return 1;
+          }
+
+          struct sigaction sa = { .sa_handler = handle_signal };
+          sigemptyset(&sa.sa_mask);
+          sigaction(SIGTERM, &sa, NULL);
+          sigaction(SIGINT, &sa, NULL);
+
+          int fd = open(dev, O_WRONLY | O_CLOEXEC);
+          if (fd < 0) {
+            perror(dev);
+            return 1;
+          }
+
+          if (ioctl(fd, WDIOC_SETTIMEOUT, &timeout) < 0) {
+            if (errno != ENOTTY && errno != EOPNOTSUPP && errno != EINVAL) {
+              perror("WDIOC_SETTIMEOUT");
+            }
+          } else if (timeout > 0 && interval >= timeout) {
+            interval = timeout > 2 ? timeout / 3 : 1;
+          }
+
+          while (!stop) {
+            if (ioctl(fd, WDIOC_KEEPALIVE, 0) < 0) {
+              if (write(fd, "\0", 1) < 0) {
+                perror("keepalive");
+                close(fd);
+                return 1;
+              }
+            }
+            sleep((unsigned int)interval);
+          }
+
+          /* Magic close so watchdogs supporting it disarm on clean shutdown. */
+          if (write(fd, "V", 1) < 0) {
+            perror("magic close");
+          }
+          close(fd);
+          return 0;
+        }
+      '';
+    in
+    {
+      description = "Pet /dev/watchdog1";
+      unitConfig.DefaultDependencies = false;
+      before = [ "shutdown.target" ];
+      conflicts = [ "shutdown.target" ];
+      serviceConfig = {
+        ExecStart = "${watchdogPet}/bin/watchdog-pet /dev/watchdog1 30 5";
+        Restart = "always";
+        RestartSec = "1s";
+      };
+    };
 
   # --- 4. User Account ---
   users.users.user = {
