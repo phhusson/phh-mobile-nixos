@@ -3,11 +3,11 @@
     "gkiw-builds": {
       "flake": false,
       "locked": {
-        "lastModified": 1797987918,
-        "narHash": "sha256-7HG3FMYIFz2l7ytyXmehRq4vLed6KOUgcLad9l+9hlY=",
+        "lastModified": 1797989512,
+        "narHash": "sha256-W1N4MrZ+adEBMOLJdUIyHKg17G8GqvL9z0wNbJsG0x4=",
         "owner": "phhusson",
         "repo": "gki_world",
-        "rev": "b71d5553c1eae00071692c9290bb1d17de762177",
+        "rev": "7e822af52d913df5a1a40cbd6ce72383a5e30391",
         "type": "github"
       },
       "original": {

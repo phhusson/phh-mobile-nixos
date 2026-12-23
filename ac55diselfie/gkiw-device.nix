@@ -59,6 +59,10 @@ let
         cp gki_world/archos-ac55diselfie/usr/bin/gkiw-install $out/bin/gkiw-install
         chmod +x $out/bin/gkiw-install
         cp gki_world/archos-ac55diselfie/firmware.yaml $out/share/gkiw/firmware.yaml
+
+        cp gki_world/archos-ac55diselfie/usr/bin/rmtfs $out/share/gkiw/rmtfs
+        cp gki_world/archos-ac55diselfie/usr/bin/memshare $out/share/gkiw/memshare
+	chmod +x $out/share/gkiw/rmtfs $out/share/gkiw/memshare
       '';
     };
 in

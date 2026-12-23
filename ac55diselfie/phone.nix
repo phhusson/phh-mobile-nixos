@@ -198,6 +198,26 @@ in
     '';
   };
 
+  systemd.services.gkiw-rmtfs = {
+    description = "GKIW rmtfs";
+    wantedBy = [ "multi-user.target" ];
+    path = [ pkgs.coreutils ];
+    serviceConfig = {
+      ExecStart = "${gkiw.gkiwInstall}/share/gkiw/rmtfs";
+      Restart = "always";
+    };
+  };
+
+  systemd.services.gkiw-memshare = {
+    description = "GKIW memshare";
+    wantedBy = [ "multi-user.target" ];
+    path = [ pkgs.coreutils ];
+    serviceConfig = {
+      ExecStart = "${gkiw.gkiwInstall}/share/gkiw/memshare";
+      Restart = "always";
+    };
+  };
+
   # ~880 MB: gki_world handles device firmware
   hardware.enableRedistributableFirmware = lib.mkForce false;
   hardware.firmware = lib.mkForce [];
@@ -218,6 +238,11 @@ in
     epiphany
     geary
     gnome-tour
+  ];
+
+  environment.systemPackages = with pkgs; [
+    evtest
+    fastfetch
   ];
 
   # ~120 MB: drops samba if you don't need SMB mounts in the file manager
@@ -243,6 +268,30 @@ in
         ) (old.mesonFlags or []))
         ++ [ "-Dllvm=enabled" "-Dtools=" ];
     });
+  };
+
+  sdImage.expandOnBoot = false;
+
+  fileSystems = {
+    "/" = lib.mkForce {
+      device = "none";
+      fsType = "tmpfs";
+      options = [ "defaults" "size=50%" "mode=755" ];
+    };
+
+    "/mnt/ro-root" = {
+      device = "/dev/disk/by-label/NIXOS_SD";
+      fsType = "ext4";
+      options = [ "ro" ];
+      neededForBoot = true;
+    };
+
+    "/nix/store" = {
+      device = "/mnt/ro-root/nix/store";
+      fsType = "none";
+      options = [ "bind" "ro" ];
+      neededForBoot = true;
+    };
   };
 
   system.stateVersion = "25.05";
