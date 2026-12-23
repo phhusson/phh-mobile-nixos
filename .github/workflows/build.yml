@@ -35,7 +35,7 @@ jobs:
         working-directory: ac55diselfie
         run: |
           nix build .#sdImage -L
-          zstd -T0 -9 result -o ac55diselfie-sd.img.zst
+          zstd -T0 -9 "$(readlink -f result)" -o ac55diselfie-sd-sparse.img.zst
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
